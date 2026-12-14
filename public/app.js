@@ -853,7 +853,14 @@
   }
 
   function downloadItem(item) {
-    downloadBlob(blobOf(item), item.name);
+    let name = String(item.name || 'jotpaste-file');
+    if (item.type === 'text') {
+      // A bare URL makes a terrible filename; use "link.txt" instead.
+      if (/^https?:\/\//i.test(name.trim())) name = 'link';
+      name = name.replace(/[\\/:*?"<>|]/g, '-').slice(0, 80);
+      if (!/\.txt$/i.test(name)) name += '.txt';
+    }
+    downloadBlob(blobOf(item), name);
   }
 
   async function deleteItem(item) {
@@ -1299,6 +1306,15 @@
   /* ------------------------------------------------------------------ *
    * Standalone viewer tab (works after the opener is closed)
    * ------------------------------------------------------------------ */
+  // Swapping the body must keep the SVG icon sprite and toast/modal hosts alive.
+  function replaceViewerBody(html) {
+    const keep = ['.icon-sprite', '#toasts', '#modalRoot']
+      .map(selector => document.querySelector(selector))
+      .filter(Boolean);
+    document.body.innerHTML = html;
+    document.body.prepend(...keep);
+  }
+
   async function initViewer(id) {
     viewerMode = true;
     applyTheme(localStorage.getItem(KEY_THEME) ||
@@ -1307,28 +1323,37 @@
     const goBack = () => location.assign(location.pathname);
     const item = (await getAll(S_ITEMS)).find(candidate => candidate.id === id);
     if (!item) {
-      document.body.innerHTML = `
+      replaceViewerBody(`
         <div class="viewer-missing">
           <h1>Item not found</h1>
           <p>This item may have been removed from the board.</p>
           <button id="viewerBackBtn" class="btn btn-primary">${icon('back')} Back to Jotpaste</button>
-        </div>`;
+        </div>`);
       byId('viewerBackBtn').addEventListener('click', goBack);
       return;
     }
 
     const info = typeInfo(item);
-    document.body.innerHTML = `
+    const text = String(item.content ?? '').trim();
+    let linkUrl = null;
+    if (info.key === 'text' && !/\s/.test(text)) {
+      try {
+        const parsed = new URL(text);
+        if (['http:', 'https:'].includes(parsed.protocol)) linkUrl = parsed.href;
+      } catch (_) { /* not a link */ }
+    }
+    replaceViewerBody(`
       <div class="viewer">
         <header class="viewer-bar">
           <button id="viewerBackBtn" class="btn btn-ghost">${icon('back')} Back to board</button>
           <span class="viewer-title" title="${esc(item.name)}">${esc(info.label)} · ${esc(item.name)}</span>
           <span class="viewer-spacer"></span>
+          ${linkUrl ? `<button id="viewerLinkBtn" class="btn btn-ghost">${icon('external')} Open link</button>` : ''}
           <button id="viewerCopyBtn" class="btn btn-primary">${icon('copy')} Copy</button>
           <button id="viewerDownloadBtn" class="btn btn-ghost">${icon('download')} Download</button>
         </header>
         <div id="viewerBody" class="viewer-body"></div>
-      </div>`;
+      </div>`);
 
     const body = byId('viewerBody');
     if (info.key === 'text') {
@@ -1357,6 +1382,11 @@
     byId('viewerBackBtn').addEventListener('click', goBack);
     byId('viewerCopyBtn').addEventListener('click', () => copyItem(item));
     byId('viewerDownloadBtn').addEventListener('click', () => downloadItem(item));
+    if (linkUrl) {
+      byId('viewerLinkBtn').addEventListener('click', () => {
+        window.open(linkUrl, '_blank', 'noopener,noreferrer');
+      });
+    }
     document.addEventListener('keydown', event => { if (event.key === 'Escape') goBack(); });
     window.addEventListener('beforeunload', () => {
       for (const id of Array.from(urlCache.keys())) revokeUrl(id);
