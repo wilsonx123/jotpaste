@@ -12,7 +12,7 @@ A private paste board that lives entirely in your browser. Paste or drop text, i
 - **Canvas layout** — drag cards by their header to arrange them; the position is saved.
 - **New tabs (boards)** — create as many independent boards as you like. Double-click a tab to rename it.
 - **Open in a new tab** — view any item in a standalone viewer that keeps working even after the original tab is closed. Text notes download as `.txt`; a note that is a bare URL also gets an **Open link** button.
-- **Link previews** — a note containing a single URL shows a preview card (favicon, host, path, and title/description when the site allows it). Previews contact the linked site directly — no third-party preview services are used.
+- **Link previews** — a note containing a single URL shows a real preview card with the site's title, description and Open Graph image. The fetch happens server-side through the included Cloudflare endpoint (`/api/preview`), so CORS is not a problem and no third-party preview service is used. On plain static hosting the preview falls back to the URL-derived card.
 - **Local only** — no account, no server, no analytics. Data never leaves the device.
 - **Offline ready** — a small service worker caches the app shell, so Jotpaste opens without a connection; data stays in IndexedDB.
 - **Multi-tab sync** — changes in one tab appear in the others automatically via BroadcastChannel.
@@ -70,7 +70,7 @@ npx serve public
 
 The app is static, so it can be deployed to either Cloudflare product.
 
-### Option A — Cloudflare Pages (recommended, no Worker needed)
+Both Cloudflare options include the `/api/preview` endpoint automatically (`functions/api/preview.js` for Pages, `src/worker.js` for Workers). It fetches Open Graph metadata from the linked site, caches the result for one hour, caps the response at 256 KB and blocks private/local addresses. Nothing is stored about the link on the server.
 
 **Dashboard**
 
@@ -114,7 +114,9 @@ Jotpaste/
 │   ├── sw.js           offline app-shell cache
 │   ├── manifest.webmanifest
 │   └── favicon.svg
-├── src/worker.js       optional static-asset forwarder
+├── functions/api/preview.js   Pages Function for link previews
+├── src/worker.js              Workers entry point + preview route
+├── src/link-preview.js        shared server-side metadata parser
 ├── wrangler.toml       Cloudflare Workers config
 ├── package.json        convenience scripts
 ├── README.md           this file

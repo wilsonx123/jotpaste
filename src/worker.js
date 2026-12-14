@@ -1,10 +1,13 @@
 /**
- * Optional Worker entry point for Cloudflare Workers deployments.
- * The app itself is 100% static and runs entirely in the browser; this
- * worker only serves the files from ./public via the ASSETS binding.
+ * Cloudflare Workers entry point. Static files come from ./public via ASSETS;
+ * /api/preview is handled here so link previews work without CORS.
  */
+import { handlePreview } from './link-preview.js';
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (url.pathname === '/api/preview') return handlePreview(request, env, ctx);
     return env.ASSETS.fetch(request);
   },
 };

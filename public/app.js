@@ -1333,8 +1333,33 @@
   /* ------------------------------------------------------------------ *
    * Standalone viewer tab (works after the opener is closed)
    * ------------------------------------------------------------------ */
-  // Best-effort metadata from the linked site itself — no third-party services.
-  async function enrichLinkPreview(url, titleEl, descEl) {
+  // Prefer the same-origin API (server-side fetch, no CORS). On plain static
+  // hosting there is no API, so fall back to a direct best-effort fetch.
+  // No third-party preview service is ever contacted.
+  async function enrichLinkPreview(url, refs) {
+    const apply = data => {
+      if (!data || typeof data !== 'object') return;
+      if (data.title) refs.titleEl.textContent = String(data.title).slice(0, 160);
+      if (data.description) {
+        refs.descEl.textContent = String(data.description).slice(0, 220);
+        refs.descEl.hidden = false;
+      }
+      if (data.siteName) refs.hostEl.textContent = String(data.siteName).slice(0, 80);
+      if (data.favicon && /^https?:\/\//i.test(data.favicon)) refs.faviconEl.src = data.favicon;
+      if (data.image && /^https?:\/\//i.test(data.image)) {
+        refs.imageEl.src = data.image;
+        refs.imageEl.hidden = false;
+      }
+    };
+
+    try {
+      const response = await fetch(`/api/preview?url=${encodeURIComponent(url.href)}`, { credentials: 'omit' });
+      if (response.ok) {
+        apply(await response.json());
+        return;
+      }
+    } catch (_) { /* no API on static hosting */ }
+
     if (url.protocol === 'http:' && location.protocol === 'https:') return;
     try {
       const response = await fetch(url.href, { credentials: 'omit' });
@@ -1345,11 +1370,7 @@
         doc.querySelector('title')?.textContent;
       const desc = doc.querySelector('meta[property="og:description"]')?.getAttribute('content') ||
         doc.querySelector('meta[name="description"]')?.getAttribute('content');
-      if (title && title.trim()) titleEl.textContent = title.trim().slice(0, 160);
-      if (desc && desc.trim()) {
-        descEl.textContent = desc.trim().slice(0, 220);
-        descEl.hidden = false;
-      }
+      apply({ title, description: desc });
     } catch (_) {
       // CORS, offline or a non-HTML response: keep the URL-derived preview.
     }
@@ -1404,6 +1425,11 @@
       if (linkUrl) {
         const preview = document.createElement('div');
         preview.className = 'link-preview';
+        const image = document.createElement('img');
+        image.className = 'link-image';
+        image.alt = '';
+        image.hidden = true;
+        image.addEventListener('error', () => { image.hidden = true; });
         const favicon = document.createElement('img');
         favicon.className = 'link-favicon';
         favicon.src = new URL('/favicon.ico', linkUrl.origin).href;
@@ -1427,9 +1453,11 @@
         anchor.rel = 'noopener noreferrer';
         anchor.textContent = linkUrl.href;
         details.append(host, title, desc, anchor);
-        preview.append(favicon, details);
+        preview.append(image, favicon, details);
         wrap.appendChild(preview);
-        enrichLinkPreview(linkUrl, title, desc);
+        enrichLinkPreview(linkUrl, {
+          hostEl: host, titleEl: title, descEl: desc, imageEl: image, faviconEl: favicon,
+        });
       }
       const pre = document.createElement('pre');
       pre.className = 'viewer-text';

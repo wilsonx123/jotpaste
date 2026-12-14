@@ -12,7 +12,7 @@
 - **畫布排版** — 抓住卡片標題拖曳就可以移動，位置會自動儲存。
 - **開新 Tab（版面）** — 可以開任意多個獨立版面。雙擊分頁名可以重新命名。
 - **新視窗開啟** — 任何項目都可以在獨立 viewer 分頁開啟；即使原本分頁關閉仍然睇到。文字筆記會下載成 `.txt`；如果內容係一個網址，viewer 會多咗個 **Open link** 圖示掣。
-- **連結預覽** — 內容係單一網址時會顯示預覽卡（favicon、網域、路徑；網站容許的话再顯示標題同描述）。預覽只會直接連去該網站，唔會經過任何第三方服務。
+- **連結預覽** — 內容係單一網址時會顯示真正嘅預覽卡：網站標題、描述同 Open Graph 縮圖。抓取係透過隨專案提供嘅 Cloudflare endpoint（`/api/preview`）喺伺服器端做，唔受 CORS 限制，亦唔會經過任何第三方服務。純靜態 hosting 會退回基本 URL 預覽。
 - **純本機** — 無需帳號、無伺服器、無分析工具，資料永遠留喺裝置上。
 - **離線可用** — 細小 service worker 會快取 app 外殼，無網絡都可以開啟；資料仍然喺 IndexedDB。
 - **多分頁同步** — 一個分頁嘅改動會透過 BroadcastChannel 自動出現在其他分頁。
@@ -70,7 +70,7 @@ npx serve public
 
 App 係純靜態，所以兩個 Cloudflare 產品都支援。
 
-### 方案 A — Cloudflare Pages（推薦，唔需要 Worker）
+兩個 Cloudflare 方案都自動包埋 `/api/preview` endpoint（Pages 用 `functions/api/preview.js`，Workers 用 `src/worker.js`）。佢會喺伺服器端抓該站嘅 Open Graph 資料，快取一小時，最多讀 256 KB，並封鎖內網／本機位址。伺服器唔會儲存任何連結資料。
 
 **後台**
 
@@ -114,7 +114,9 @@ Jotpaste/
 │   ├── sw.js           離線 app 外殼快取
 │   ├── manifest.webmanifest
 │   └── favicon.svg
-├── src/worker.js       可選嘅靜態資源轉發
+├── functions/api/preview.js   Pages 用嘅連結預覽 Function
+├── src/worker.js              Workers 入口 + preview route
+├── src/link-preview.js        共用嘅伺服器端 metadata parser
 ├── wrangler.toml       Cloudflare Workers 設定
 ├── package.json        方便快捷指令
 ├── README.md           英文說明
