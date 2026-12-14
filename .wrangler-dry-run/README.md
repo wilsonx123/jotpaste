@@ -1,1 +1,0 @@
-This folder contains the built output assets for the worker "jotpaste" generated at 2026-12-14T14:56:38.010Z.
