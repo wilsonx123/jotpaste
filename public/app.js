@@ -456,8 +456,77 @@
     if (meta[0]) meta[0].textContent = formatBytes(item.size);
     if (meta[1]) meta[1].textContent = timeAgo(item.createdAt);
     card.classList.toggle('expanded', expandedIds.has(item.id));
-    card._refreshText?.();
+    if (!card.dataset.editing) card._refreshText?.();
     card.setAttribute('aria-label', `${typeInfo(item).label}: ${name}`);
+  }
+
+  function renderTextBody(body, card, item) {
+    const full = String(item.content ?? '');
+    const LIMIT = 20000;
+    const preview = `${full.slice(0, LIMIT)}\n… (click to expand, double-click to edit)`;
+    const pre = document.createElement('pre');
+    pre.className = 'text-content';
+    pre.title = 'Click to expand or collapse · Double-click to edit';
+    // Keep huge pastes cheap to render; show the full text only when expanded.
+    card._refreshText = () => {
+      pre.textContent = (!card.classList.contains('expanded') && full.length > LIMIT) ? preview : full;
+    };
+    pre.addEventListener('click', () => {
+      const expanded = card.classList.toggle('expanded');
+      if (expanded) expandedIds.add(item.id);
+      else expandedIds.delete(item.id);
+      card._refreshText();
+    });
+    pre.addEventListener('dblclick', event => {
+      // The element is replaced while this event bubbles; don't let the canvas
+      // treat it as a double-click on empty space and open a second editor.
+      event.stopPropagation();
+      startTextEdit(card, item);
+    });
+    card._refreshText();
+    body.replaceChildren(pre);
+  }
+
+  // Inline editor for existing text items. Enter saves, Shift+Enter is a newline,
+  // Escape cancels, and clicking away saves.
+  async function startTextEdit(card, item) {
+    if (card.dataset.editing === '1') return;
+    card.dataset.editing = '1';
+    const body = $('.card-body', card);
+    const input = document.createElement('textarea');
+    input.className = 'text-editor-input';
+    input.value = String(item.content ?? '');
+    input.setAttribute('aria-label', `Edit ${item.name}`);
+    body.replaceChildren(input);
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+
+    let done = false;
+    const finish = async save => {
+      if (done) return;
+      done = true;
+      delete card.dataset.editing;
+      const value = input.value.trim();
+      if (save && value && value !== String(item.content ?? '')) {
+        item.content = value;
+        item.name = textName(value);
+        item.size = new Blob([value]).size;
+        try {
+          await put(S_ITEMS, item);
+          broadcast();
+          toast('Text updated');
+        } catch (error) {
+          toast('Could not save the edit', { type: 'error' });
+        }
+      }
+      renderTextBody(body, card, item);
+      syncCard(card, item);
+    };
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+      else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); finish(true); }
+    });
+    input.addEventListener('blur', () => finish(true));
   }
 
   function createCard(item) {
@@ -471,6 +540,7 @@
         <span class="card-type">${icon(info.icon)} ${info.label}</span>
         <span class="card-name" title="${esc(item.name)}">${esc(item.name)}</span>
         <span class="card-actions">
+          ${info.key === 'text' ? `<button type="button" class="icon-btn" data-act="edit" title="Edit text" aria-label="Edit ${esc(item.name)}">${icon('pencil')}</button>` : ''}
           <button type="button" class="icon-btn" data-act="copy" title="Copy" aria-label="Copy ${esc(item.name)}">${icon('copy')}</button>
           <button type="button" class="icon-btn" data-act="open" title="Open in a new tab" aria-label="Open ${esc(item.name)} in a new tab">${icon('external')}</button>
           <button type="button" class="icon-btn" data-act="download" title="Download" aria-label="Download ${esc(item.name)}">${icon('download')}</button>
@@ -482,24 +552,7 @@
 
     const body = $('.card-body', card);
     if (info.key === 'text') {
-      const full = String(item.content ?? '');
-      const LIMIT = 20000;
-      const preview = `${full.slice(0, LIMIT)}\n… (click to expand the full text)`;
-      const pre = document.createElement('pre');
-      pre.className = 'text-content';
-      pre.title = 'Click to expand or collapse';
-      // Keep huge pastes cheap to render; show the full text only when expanded.
-      card._refreshText = () => {
-        pre.textContent = (!card.classList.contains('expanded') && full.length > LIMIT) ? preview : full;
-      };
-      pre.addEventListener('click', () => {
-        const expanded = card.classList.toggle('expanded');
-        if (expanded) expandedIds.add(item.id);
-        else expandedIds.delete(item.id);
-        card._refreshText();
-      });
-      card._refreshText();
-      body.appendChild(pre);
+      renderTextBody(body, card, item);
     } else if (info.key === 'image') {
       const image = document.createElement('img');
       image.className = 'media';
@@ -531,7 +584,8 @@
       button.addEventListener('click', event => {
         event.stopPropagation();
         const action = button.dataset.act;
-        if (action === 'copy') copyItem(item);
+        if (action === 'edit') startTextEdit(card, item);
+        else if (action === 'copy') copyItem(item);
         else if (action === 'open') openItem(item);
         else if (action === 'download') downloadItem(item);
         else if (action === 'delete') deleteItem(item);

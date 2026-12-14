@@ -416,7 +416,8 @@ button { font: inherit; }
 }
 .card.expanded .text-content { max-height: 60vh; }
 
-.text-editor { z-index: 10000; }
+.text-editor,
+.card[data-editing="1"] { width: min(420px, 90vw) !important; z-index: 10000 !important; }
 .text-editor-input {
   width: 100%;
   min-height: 120px;

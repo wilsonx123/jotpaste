@@ -58,6 +58,7 @@ npx serve public
 | Download an item | Click the download icon on the card |
 | Move a card | Drag it by its header, or focus the header and use the arrow keys (Shift = bigger step) |
 | Expand long text | Click the text body |
+| Edit a text note | Click the pencil icon on the card, or double-click its text (`Enter` saves, `Esc` cancels) |
 | Rename a board | Double-click the tab name, press `F2`, or click the pencil button |
 | Delete one item | Click the trash icon (Undo appears in the toast) |
 | Delete everything on a board | Click **Clear** (Undo appears in the toast) |
