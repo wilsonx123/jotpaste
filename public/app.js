@@ -875,7 +875,10 @@
   // Open a same-origin viewer tab: no dependency on the opener's blob URL lifetime.
   function openItem(item) {
     const url = `${location.pathname}?item=${encodeURIComponent(item.id)}`;
-    if (!window.open(url, '_blank', 'noopener,noreferrer')) {
+    // No window features here on purpose: "noopener" makes window.open return
+    // null even when the tab opens, which would fake a "blocked" result.
+    const tab = window.open(url, '_blank');
+    if (!tab) {
       toast('Popup blocked — allow popups for this site', { type: 'error' });
     }
   }
