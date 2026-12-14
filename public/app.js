@@ -328,11 +328,16 @@
   /* ------------------------------------------------------------------ *
    * Boards
    * ------------------------------------------------------------------ */
+  function itemCounts() {
+    const counts = new Map();
+    for (const item of state.items) counts.set(item.boardId, (counts.get(item.boardId) || 0) + 1);
+    return counts;
+  }
+
   function renderTabs() {
     const bar = byId('tabbar');
     bar.replaceChildren();
-    const counts = new Map();
-    for (const item of state.items) counts.set(item.boardId, (counts.get(item.boardId) || 0) + 1);
+    const counts = itemCounts();
     for (const board of state.boards) {
       const count = counts.get(board.id) || 0;
       const isActive = board.id === state.activeId;
@@ -367,6 +372,16 @@
         renameBoard(board, event.currentTarget);
       });
       bar.appendChild(tab);
+    }
+  }
+
+  // Item counts change far more often than boards themselves; refresh just the
+  // badges instead of rebuilding (and stealing focus from) the whole tab bar.
+  function refreshTabCounts() {
+    const counts = itemCounts();
+    for (const tab of $$('#tabbar .tab')) {
+      const badge = $('.tab-count', tab);
+      if (badge) badge.textContent = counts.get(tab.dataset.id) || 0;
     }
   }
 
@@ -664,6 +679,7 @@
     const count = activeItems().length;
     byId('emptyState').hidden = count > 0;
     byId('statusCount').textContent = `${count} item${count === 1 ? '' : 's'} on this board · ${state.items.length} total`;
+    refreshTabCounts();
   }
 
   function renderAll() {
