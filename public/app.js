@@ -22,6 +22,7 @@
   let db = null;
   let zCounter = 1;
   let viewerMode = false;
+  let activeTextEditor = null;
   const urlCache = new Map();
   const expandedIds = new Set();
   const cardCache = new Map();
@@ -327,6 +328,9 @@
       tab.addEventListener('click', event => {
         if (event.target.closest('button')) return;
         switchBoard(board.id);
+        // The tab was rebuilt by renderAll(); restore focus synchronously so a
+        // following F2 / arrow keypress cannot be stolen by a pending rAF.
+        $('#tabbar .tab.active')?.focus({ preventScroll: true });
       });
       $('.tab-close', tab).addEventListener('click', event => { event.stopPropagation(); deleteBoard(board); });
       $('.tab-rename-btn', tab).addEventListener('click', event => {
@@ -587,7 +591,8 @@
     const handle = $('.card-head', card);
     handle.addEventListener('pointerdown', event => {
       if (event.button !== 0 || event.target.closest('button')) return;
-      event.preventDefault();
+      event.preventDefault(); // stops text selection, but also stops native focus
+      handle.focus({ preventScroll: true }); // so arrow-key moving works after a click
       handle.setPointerCapture(event.pointerId);
       const startX = event.clientX;
       const startY = event.clientY;
@@ -710,6 +715,61 @@
     state.items.push(item);
     renderCanvas();
     broadcast();
+  }
+
+  // Double-click empty canvas: drop an inline text box exactly where you clicked.
+  function openTextEditor(position) {
+    if (activeTextEditor) activeTextEditor.remove();
+    const editor = document.createElement('div');
+    editor.className = 'card text-editor';
+    editor.style.width = '300px';
+    editor.style.transform = `translate3d(${position.x}px, ${position.y}px, 0)`;
+    editor.innerHTML = `
+      <div class="card-head" tabindex="0">
+        <span class="card-grip">${icon('grip')}</span>
+        <span class="card-type">${icon('text')} New note</span>
+        <span class="card-name">Type your note</span>
+        <span class="card-actions">
+          <button type="button" class="icon-btn danger" data-act="cancel" title="Cancel" aria-label="Cancel new note">${icon('x')}</button>
+        </span>
+      </div>
+      <div class="card-body"><textarea class="text-editor-input" placeholder="Type here…" aria-label="New note text"></textarea></div>
+      <div class="card-meta"><span>Enter saves · Esc cancels</span></div>`;
+    byId('items').appendChild(editor);
+    activeTextEditor = editor;
+    const input = $('.text-editor-input', editor);
+
+    const close = () => {
+      if (activeTextEditor === editor) activeTextEditor = null;
+      editor.remove();
+    };
+    const save = async () => {
+      const value = input.value.trim();
+      close();
+      if (value) await addText(value, position);
+    };
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.preventDefault(); close(); }
+      else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); save(); }
+    });
+    input.addEventListener('blur', () => { if (activeTextEditor === editor) save(); });
+    $('[data-act="cancel"]', editor).addEventListener('click', event => { event.stopPropagation(); close(); });
+    input.focus();
+  }
+
+  function bindCanvasDoubleClick() {
+    const canvas = byId('canvas');
+    const surface = byId('surface');
+    canvas.addEventListener('dblclick', event => {
+      if (event.target.closest('.card, .text-editor, .empty-card, button, input, textarea')) return;
+      const rect = surface.getBoundingClientRect();
+      const position = {
+        x: Math.min(Math.max(0, event.clientX - rect.left), Math.max(0, surface.offsetWidth - 320)),
+        y: Math.max(0, event.clientY - rect.top)
+      };
+      if (position.y + 260 > surface.offsetHeight) surface.style.height = `${position.y + 400}px`;
+      openTextEditor(position);
+    });
   }
 
   async function copyItem(item) {
@@ -1121,7 +1181,7 @@
     else if (event.key === 'Home') next = 0;
     else next = state.boards.length - 1;
     switchBoard(state.boards[next].id);
-    requestAnimationFrame(() => $('#tabbar .tab.active')?.focus());
+    $('#tabbar .tab.active')?.focus({ preventScroll: true });
   }
 
   function bindEvents() {
@@ -1142,9 +1202,10 @@
     byId('tabbar').addEventListener('keydown', handleTabKeydown);
     document.addEventListener('paste', handlePaste);
     bindDrop();
+    bindCanvasDoubleClick();
 
     document.body.addEventListener('click', event => {
-      if (!event.target.closest('button, input, [contenteditable="true"], .text-content, .card-head')) {
+      if (!event.target.closest('button, input, textarea, [contenteditable="true"], .text-content, .card-head, .tab, .text-editor')) {
         byId('canvas').focus({ preventScroll: true });
       }
     });

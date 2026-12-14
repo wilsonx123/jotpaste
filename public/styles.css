@@ -416,6 +416,25 @@ button { font: inherit; }
 }
 .card.expanded .text-content { max-height: 60vh; }
 
+.text-editor { z-index: 10000; }
+.text-editor-input {
+  width: 100%;
+  min-height: 120px;
+  max-height: 50vh;
+  padding: 8px;
+  resize: vertical;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  outline: none;
+}
+.text-editor-input::placeholder { color: var(--muted); }
+.text-editor-input:focus { border-color: var(--primary); }
+
 .media {
   display: block;
   width: 100%;

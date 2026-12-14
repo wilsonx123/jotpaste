@@ -7,6 +7,7 @@ A private paste board that lives entirely in your browser. Paste or drop text, i
 ## Features
 
 - **Paste anything** — `Ctrl/⌘ + V` text, images and files, or drag files onto the canvas.
+- **Quick notes** — double-click an empty spot on the canvas to type a new text box right there (`Enter` saves, `Esc` cancels).
 - **One-click copy** — copy text or a file straight back to the system clipboard.
 - **Canvas layout** — drag cards by their header to arrange them; the position is saved.
 - **New tabs (boards)** — create as many independent boards as you like. Double-click a tab to rename it.
@@ -51,6 +52,7 @@ npx serve public
 | Action | How |
 | --- | --- |
 | Add text / file | Press `Ctrl/⌘ + V`, click **Paste**, or drop files on the canvas |
+| Add a typed note | Double-click an empty part of the canvas, type, then `Enter` (`Esc` cancels) |
 | Copy an item | Click the copy icon on the card |
 | Open an item | Click the external-link icon on the card |
 | Download an item | Click the download icon on the card |
