@@ -1338,6 +1338,10 @@
   // hosting there is no API, so fall back to a direct best-effort fetch.
   // No third-party preview service is ever contacted.
   async function enrichLinkPreview(url, refs) {
+    const fromDiskOrLocal = !location.hostname || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    const noApiHint = fromDiskOrLocal
+      ? 'Run npm run pages:dev (or deploy to Cloudflare) to enable previews'
+      : 'Rich preview needs a Cloudflare deployment — link only here';
     const fail = message => {
       if (refs.statusEl) {
         refs.statusEl.textContent = message;
@@ -1363,16 +1367,19 @@
     let apiAvailable = false;
     try {
       const response = await fetch(`/api/preview?url=${encodeURIComponent(url.href)}`, { credentials: 'omit' });
-      if (response.ok) {
-        apiAvailable = true;
-        apply(await response.json());
+      apiAvailable = (response.headers.get('content-type') || '').includes('application/json');
+      if (apiAvailable) {
+        if (response.ok) {
+          apply(await response.json());
+          return;
+        }
+        fail('Preview unavailable for this site');
         return;
       }
-    } catch (_) { /* no API on static hosting */ }
-    if (apiAvailable) { fail('Preview unavailable for this site'); return; }
+    } catch (_) { /* no API on static hosting or file:// */ }
 
     if (url.protocol === 'http:' && location.protocol === 'https:') {
-      fail('Rich preview needs a Cloudflare deployment — link only here');
+      fail(noApiHint);
       return;
     }
     try {
@@ -1386,7 +1393,7 @@
         doc.querySelector('meta[name="description"]')?.getAttribute('content');
       apply({ title, description: desc });
     } catch (_) {
-      fail('Rich preview needs a Cloudflare deployment — link only here');
+      fail(noApiHint);
     }
   }
 
