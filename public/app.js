@@ -134,20 +134,32 @@
     state.activeId = state.boards.some(board => board.id === saved) ? saved : (state.boards[0]?.id || null);
   }
 
-  // Grid placement; grow the canvas when a new row would fall outside it.
+  // Place the next card in the first free slot of the 4-column grid that is
+  // fully inside the visible area: pasting after a scroll lands inside the
+  // user's view, not far below old rows. The surface grows to fit.
   function nextPos() {
-    const count = activeItems().length;
     const canvas = byId('canvas');
     const surface = byId('surface');
-    const column = count % 4;
-    const row = Math.floor(count / 4);
-    const x = Math.min(
-      Math.max(24, canvas.scrollLeft + 24) + column * 300,
-      Math.max(24, surface.offsetWidth - 300)
-    );
-    const y = Math.max(24, canvas.scrollTop + 24) + row * 230;
+    const colW = 300;
+    const rowH = 230;
+    const occupied = activeItems().map(item => ({ x: Number(item.x) || 0, y: Number(item.y) || 0 }));
+    const firstRow = Math.max(0, Math.ceil((Math.max(24, canvas.scrollTop + 24) - 24) / rowH));
+    const firstCol = Math.max(0, Math.ceil(canvas.scrollLeft / colW));
+    for (let row = firstRow; row < firstRow + 6; row += 1) {
+      for (let col = firstCol; col < firstCol + 4; col += 1) {
+        const x = Math.min(24 + col * colW, Math.max(24, surface.offsetWidth - colW));
+        const y = 24 + row * rowH;
+        const free = !occupied.some(pos => Math.abs(pos.x - x) < colW - 40 && Math.abs(pos.y - y) < rowH - 40);
+        if (free) {
+          if (y + 260 > surface.offsetHeight) surface.style.height = `${y + 400}px`;
+          return { x, y };
+        }
+      }
+    }
+    // Pathological case: the scanned area is all taken — stack below it.
+    const y = 24 + (firstRow + 6) * rowH;
     if (y + 260 > surface.offsetHeight) surface.style.height = `${y + 400}px`;
-    return { x, y };
+    return { x: Math.min(24 + firstCol * colW, Math.max(24, surface.offsetWidth - colW)), y };
   }
 
   function blobOf(item) {
