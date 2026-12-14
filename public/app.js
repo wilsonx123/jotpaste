@@ -916,6 +916,10 @@
     toast(`Removed ${item.name}`, {
       label: 'Undo',
       action: async () => {
+        if (!state.boards.some(board => board.id === item.boardId)) {
+          toast('That board no longer exists', { type: 'error' });
+          return;
+        }
         await put(S_ITEMS, item);
         state.items.push(item);
         renderCanvas();
@@ -950,6 +954,11 @@
     toast(`Removed ${removed.length} item${removed.length === 1 ? '' : 's'}`, {
       label: 'Undo',
       action: async () => {
+        const boardId = removed[0]?.boardId;
+        if (!state.boards.some(board => board.id === boardId)) {
+          toast('That board no longer exists', { type: 'error' });
+          return;
+        }
         for (const item of removed) { await put(S_ITEMS, item); state.items.push(item); }
         zCounter = Math.max(zCounter, ...removed.map(item => Number(item.z) || 1));
         renderCanvas();
@@ -1222,6 +1231,13 @@
   function bindDrop() {
     const canvas = byId('canvas');
     const surface = byId('surface');
+    // Dropping a file anywhere outside the canvas would make the browser
+    // navigate away from the app; swallow those drops instead.
+    for (const type of ['dragover', 'drop']) {
+      window.addEventListener(type, event => {
+        if (!(event.target instanceof Element) || !event.target.closest('#canvas')) event.preventDefault();
+      });
+    }
     let depth = 0;
     canvas.addEventListener('dragenter', event => { event.preventDefault(); depth += 1; canvas.classList.add('drag-over'); });
     canvas.addEventListener('dragover', event => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; });
