@@ -1,0 +1,9 @@
+# Cloudflare Workers deployment — serves the static app in ./public.
+# For Cloudflare Pages instead, see README.md (no build command, output = public).
+name = "jotpaste"
+main = "src/worker.js"
+compatibility_date = "2026-12-14"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"

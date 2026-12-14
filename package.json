@@ -1,0 +1,15 @@
+{
+  "name": "jotpaste",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A private, local-only paste board for text, images and files.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "pages:dev": "wrangler pages dev public",
+    "pages:deploy": "wrangler pages deploy public"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
