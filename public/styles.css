@@ -678,6 +678,7 @@ audio.media { width: 100%; }
 .link-host { font-size: 14px; font-weight: 700; }
 .link-title { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link-desc { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.link-status { font-size: 11px; color: var(--muted); font-style: italic; }
 .link-preview-url {
   font-family: var(--mono);
   font-size: 11px;

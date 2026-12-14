@@ -191,12 +191,13 @@
     return first || 'Text note';
   }
 
-  // A note is treated as a link only when its whole content is one http(s) URL.
+  // Find the first http(s) URL in a note, even if there is text around it.
   function asLink(value) {
-    const text = String(value ?? '').trim();
-    if (!text || /\s/.test(text)) return null;
+    const match = String(value ?? '').match(/https?:\/\/[^\s<>"']+/i);
+    if (!match) return null;
+    const clean = match[0].replace(/[.,;:!?)\]}]+$/, '');
     try {
-      const url = new URL(text);
+      const url = new URL(clean);
       return ['http:', 'https:'].includes(url.protocol) ? url : null;
     } catch (_) {
       return null;
@@ -1337,8 +1338,15 @@
   // hosting there is no API, so fall back to a direct best-effort fetch.
   // No third-party preview service is ever contacted.
   async function enrichLinkPreview(url, refs) {
+    const fail = message => {
+      if (refs.statusEl) {
+        refs.statusEl.textContent = message;
+        refs.statusEl.hidden = false;
+      }
+    };
     const apply = data => {
       if (!data || typeof data !== 'object') return;
+      if (refs.statusEl) refs.statusEl.hidden = true;
       if (data.title) refs.titleEl.textContent = String(data.title).slice(0, 160);
       if (data.description) {
         refs.descEl.textContent = String(data.description).slice(0, 220);
@@ -1352,15 +1360,21 @@
       }
     };
 
+    let apiAvailable = false;
     try {
       const response = await fetch(`/api/preview?url=${encodeURIComponent(url.href)}`, { credentials: 'omit' });
       if (response.ok) {
+        apiAvailable = true;
         apply(await response.json());
         return;
       }
     } catch (_) { /* no API on static hosting */ }
+    if (apiAvailable) { fail('Preview unavailable for this site'); return; }
 
-    if (url.protocol === 'http:' && location.protocol === 'https:') return;
+    if (url.protocol === 'http:' && location.protocol === 'https:') {
+      fail('Rich preview needs a Cloudflare deployment — link only here');
+      return;
+    }
     try {
       const response = await fetch(url.href, { credentials: 'omit' });
       if (!response.ok) return;
@@ -1372,7 +1386,7 @@
         doc.querySelector('meta[name="description"]')?.getAttribute('content');
       apply({ title, description: desc });
     } catch (_) {
-      // CORS, offline or a non-HTML response: keep the URL-derived preview.
+      fail('Rich preview needs a Cloudflare deployment — link only here');
     }
   }
 
@@ -1446,17 +1460,20 @@
         const desc = document.createElement('div');
         desc.className = 'link-desc';
         desc.hidden = true;
+        const status = document.createElement('div');
+        status.className = 'link-status';
+        status.hidden = true;
         const anchor = document.createElement('a');
         anchor.className = 'link-preview-url';
         anchor.href = linkUrl.href;
         anchor.target = '_blank';
         anchor.rel = 'noopener noreferrer';
         anchor.textContent = linkUrl.href;
-        details.append(host, title, desc, anchor);
+        details.append(host, title, desc, anchor, status);
         preview.append(image, favicon, details);
         wrap.appendChild(preview);
         enrichLinkPreview(linkUrl, {
-          hostEl: host, titleEl: title, descEl: desc, imageEl: image, faviconEl: favicon,
+          hostEl: host, titleEl: title, descEl: desc, imageEl: image, faviconEl: favicon, statusEl: status,
         });
       }
       const pre = document.createElement('pre');
