@@ -12,6 +12,7 @@ A private paste board that lives entirely in your browser. Paste or drop text, i
 - **Canvas layout** — drag cards by their header to arrange them; the position is saved.
 - **New tabs (boards)** — create as many independent boards as you like. Double-click a tab to rename it.
 - **Open in a new tab** — view any item in a standalone viewer that keeps working even after the original tab is closed. Text notes download as `.txt`; a note that is a bare URL also gets an **Open link** button.
+- **Link previews** — a note containing a single URL shows a preview card (favicon, host, path, and title/description when the site allows it). Previews contact the linked site directly — no third-party preview services are used.
 - **Local only** — no account, no server, no analytics. Data never leaves the device.
 - **Offline ready** — a small service worker caches the app shell, so Jotpaste opens without a connection; data stays in IndexedDB.
 - **Multi-tab sync** — changes in one tab appear in the others automatically via BroadcastChannel.

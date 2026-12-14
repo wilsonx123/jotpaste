@@ -191,6 +191,18 @@
     return first || 'Text note';
   }
 
+  // A note is treated as a link only when its whole content is one http(s) URL.
+  function asLink(value) {
+    const text = String(value ?? '').trim();
+    if (!text || /\s/.test(text)) return null;
+    try {
+      const url = new URL(text);
+      return ['http:', 'https:'].includes(url.protocol) ? url : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   const slugify = value => String(value || '').replace(/[^a-z0-9_-]+/gi, '-').replace(/^-|-$/g, '').slice(0, 40) || 'board';
   const dateStamp = () => new Date().toISOString().slice(0, 10);
 
@@ -484,7 +496,22 @@
       startTextEdit(card, item);
     });
     card._refreshText();
-    body.replaceChildren(pre);
+
+    const parts = [];
+    const link = asLink(full);
+    if (link) {
+      const chip = document.createElement('a');
+      chip.className = 'link-chip';
+      chip.href = link.href;
+      chip.target = '_blank';
+      chip.rel = 'noopener noreferrer';
+      chip.title = link.href;
+      chip.innerHTML = `${icon('external')}<span>${esc(link.hostname)}${esc(link.pathname === '/' ? '' : link.pathname)}</span>`;
+      chip.addEventListener('click', event => event.stopPropagation());
+      parts.push(chip);
+    }
+    parts.push(pre);
+    body.replaceChildren(...parts);
   }
 
   // Inline editor for existing text items. Enter saves, Shift+Enter is a newline,
@@ -1306,6 +1333,28 @@
   /* ------------------------------------------------------------------ *
    * Standalone viewer tab (works after the opener is closed)
    * ------------------------------------------------------------------ */
+  // Best-effort metadata from the linked site itself — no third-party services.
+  async function enrichLinkPreview(url, titleEl, descEl) {
+    if (url.protocol === 'http:' && location.protocol === 'https:') return;
+    try {
+      const response = await fetch(url.href, { credentials: 'omit' });
+      if (!response.ok) return;
+      const documentText = await response.text();
+      const doc = new DOMParser().parseFromString(documentText, 'text/html');
+      const title = doc.querySelector('meta[property="og:title"]')?.getAttribute('content') ||
+        doc.querySelector('title')?.textContent;
+      const desc = doc.querySelector('meta[property="og:description"]')?.getAttribute('content') ||
+        doc.querySelector('meta[name="description"]')?.getAttribute('content');
+      if (title && title.trim()) titleEl.textContent = title.trim().slice(0, 160);
+      if (desc && desc.trim()) {
+        descEl.textContent = desc.trim().slice(0, 220);
+        descEl.hidden = false;
+      }
+    } catch (_) {
+      // CORS, offline or a non-HTML response: keep the URL-derived preview.
+    }
+  }
+
   // Swapping the body must keep the SVG icon sprite and toast/modal hosts alive.
   function replaceViewerBody(html) {
     const keep = ['.icon-sprite', '#toasts', '#modalRoot']
@@ -1334,14 +1383,7 @@
     }
 
     const info = typeInfo(item);
-    const text = String(item.content ?? '').trim();
-    let linkUrl = null;
-    if (info.key === 'text' && !/\s/.test(text)) {
-      try {
-        const parsed = new URL(text);
-        if (['http:', 'https:'].includes(parsed.protocol)) linkUrl = parsed.href;
-      } catch (_) { /* not a link */ }
-    }
+    const linkUrl = info.key === 'text' ? asLink(item.content) : null;
     replaceViewerBody(`
       <div class="viewer">
         <header class="viewer-bar">
@@ -1357,10 +1399,43 @@
 
     const body = byId('viewerBody');
     if (info.key === 'text') {
+      const wrap = document.createElement('div');
+      wrap.className = 'viewer-text-wrap';
+      if (linkUrl) {
+        const preview = document.createElement('div');
+        preview.className = 'link-preview';
+        const favicon = document.createElement('img');
+        favicon.className = 'link-favicon';
+        favicon.src = new URL('/favicon.ico', linkUrl.origin).href;
+        favicon.alt = '';
+        favicon.addEventListener('error', () => favicon.remove());
+        const details = document.createElement('div');
+        details.className = 'link-preview-info';
+        const host = document.createElement('div');
+        host.className = 'link-host';
+        host.textContent = linkUrl.hostname;
+        const title = document.createElement('div');
+        title.className = 'link-title';
+        title.textContent = linkUrl.pathname === '/' ? linkUrl.origin : linkUrl.pathname;
+        const desc = document.createElement('div');
+        desc.className = 'link-desc';
+        desc.hidden = true;
+        const anchor = document.createElement('a');
+        anchor.className = 'link-preview-url';
+        anchor.href = linkUrl.href;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        anchor.textContent = linkUrl.href;
+        details.append(host, title, desc, anchor);
+        preview.append(favicon, details);
+        wrap.appendChild(preview);
+        enrichLinkPreview(linkUrl, title, desc);
+      }
       const pre = document.createElement('pre');
       pre.className = 'viewer-text';
       pre.textContent = String(item.content ?? '');
-      body.appendChild(pre);
+      wrap.appendChild(pre);
+      body.appendChild(wrap);
     } else if (info.key === 'image') {
       const image = document.createElement('img');
       image.className = 'viewer-media';
@@ -1384,7 +1459,7 @@
     byId('viewerDownloadBtn').addEventListener('click', () => downloadItem(item));
     if (linkUrl) {
       byId('viewerLinkBtn').addEventListener('click', () => {
-        window.open(linkUrl, '_blank', 'noopener,noreferrer');
+        window.open(linkUrl.href, '_blank', 'noopener,noreferrer');
       });
     }
     document.addEventListener('keydown', event => { if (event.key === 'Escape') goBack(); });
