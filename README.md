@@ -4,6 +4,8 @@ A private paste board that lives entirely in your browser. Paste or drop text, i
 
 [繁體中文說明](./README.zh-TW.md)
 
+![Jotpaste board with text, link and image cards](./docs/screenshot.png)
+
 ## Features
 
 - **Paste anything** — `Ctrl/⌘ + V` text, images and files, or drag files onto the canvas.
@@ -117,6 +119,7 @@ Jotpaste/
 ├── functions/api/preview.js   Pages Function for link previews
 ├── src/worker.js              Workers entry point + preview route
 ├── src/link-preview.js        shared server-side metadata parser
+├── docs/screenshot.png README preview image
 ├── wrangler.toml       Cloudflare Workers config
 ├── package.json        convenience scripts
 ├── README.md           this file

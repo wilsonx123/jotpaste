@@ -4,6 +4,8 @@
 
 [English README](./README.md)
 
+![Jotpaste 畫面：文字、連結同圖片卡片](./docs/screenshot.png)
+
 ## 功能
 
 - **咩都可以貼** — `Ctrl/⌘ + V` 貼上文字、圖片同檔案，或者直接拖檔案落畫布。
@@ -117,6 +119,7 @@ Jotpaste/
 ├── functions/api/preview.js   Pages 用嘅連結預覽 Function
 ├── src/worker.js              Workers 入口 + preview route
 ├── src/link-preview.js        共用嘅伺服器端 metadata parser
+├── docs/screenshot.png        README 預覽圖
 ├── wrangler.toml       Cloudflare Workers 設定
 ├── package.json        方便快捷指令
 ├── README.md           英文說明
